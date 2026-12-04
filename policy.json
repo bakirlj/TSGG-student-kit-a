@@ -8,5 +8,6 @@
   "blocked_black_level": 25,
   "blocked_min_dark_share": 0.015,
   "blocked_roi_scale": 0.8,
+  "work_width": 640,
   "roi": {"cx": 0.515, "cy": 0.545, "rx": 0.445, "ry": 0.355}
 }

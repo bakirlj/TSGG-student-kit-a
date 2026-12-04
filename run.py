@@ -87,7 +87,14 @@ def check_blocked(gray, policy):
     biggest = int(stats[1:, cv2.CC_STAT_AREA].max()) if n > 1 else 0
     return {"largest_dark_share": round(biggest / int(roi.sum()), 4)}
 
-
+def to_work_size(gray, policy):
+    # All checks measure the same picture size, so thresholds don't depend on camera resolution.
+    # Only shrink: enlarging adds no detail, it just makes the picture softer.
+    h, w = gray.shape
+    width = policy["work_width"]
+    if w <= width:
+        return gray
+    return cv2.resize(gray, (width, round(h * width / w)), interpolation=cv2.INTER_AREA)
 
 request = json.load(sys.stdin)
 data, policy = request["input"], request["policy"]
@@ -96,7 +103,7 @@ data, policy = request["input"], request["policy"]
 img = cv2.imread(data["frame"])
 assert img is not None, "Couldn't find any image, check the file name and folder"
 
-gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+gray = to_work_size(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), policy)
 blur = check_blur(gray, policy)
 glare = check_glare(gray, policy)
 exposure = check_exposure(gray, policy)
