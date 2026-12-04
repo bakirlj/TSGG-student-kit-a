@@ -1,6 +1,5 @@
 {
   "blur_min_sharpness": 200.0,
-  "blur_resize_width": 640,
   "glare_white_level": 250,
   "glare_min_blob_share": 0.04,
   "dark_max_mean": 25,

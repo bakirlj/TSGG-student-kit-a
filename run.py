@@ -24,21 +24,17 @@ def make_roi(h, w, policy, scale=1.0):
 
 
 def check_blur(gray, policy):
-
-    # Resize picture. Make new widt and height. 640 x 360
+    # gray is already shrunk to work_width (640) by to_work_size, so every camera is measured
+    # on the same scale. No resizing here.
     h, w = gray.shape # Gives us the current height and width
-    new_w = policy.get("blur_resize_width", 640)
-    new_h = round(h * new_w / w)
-    small = cv2.resize(gray, (new_w, new_h), interpolation=cv2.INTER_AREA)
-    # new w and h because resize takes width first, while shpae gives height first
 
-    # Oval mask around the scoring area (same oval as glare), made at the small size
-    inside = make_roi(new_h, new_w, policy) #True inside oval, false otherwise
+    # Oval mask around the scoring area (same oval as the other checks)
+    inside = make_roi(h, w, policy) #True inside oval, false otherwise
 
     # the brightness that 1% of the pixels are darker than, and
     # the brightness that 99% are darker than
-    lo, hi = np.percentile(small[inside], [1, 99])
-    stretched = (small.astype(np.float64) - lo) * (255.0 / max(hi - lo, 1))
+    lo, hi = np.percentile(gray[inside], [1, 99])
+    stretched = (gray.astype(np.float64) - lo) * (255.0 / max(hi - lo, 1))
     stretched = np.clip(stretched, 0, 255)
 
     lap = cv2.Laplacian(stretched, cv2.CV_64F)
