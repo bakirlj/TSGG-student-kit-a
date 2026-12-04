@@ -1,0 +1,5 @@
+{"name": "52-noisy-7",
+ "why": "synthetic: blurry-11 (ok-4 blurred with sigma 3) with strong grain (noise sd 18). Clearly blurry to the eye, but the grain pushes the sharpness above the limit; without the noise check it would pass as OK",
+ "rules": ["R1"],
+ "input": {"frame": "frames/noisy-7.png"},
+ "expect": {"code": "noisy"}}
