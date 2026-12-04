@@ -28,9 +28,6 @@ def check_blur(gray, policy):
 
     # Leave out a dark blocked area (e.g. wood/cabinet after the camera moved a bit). It is flat,
     # has no edges, and would pull the average sharpness down although the board itself is sharp.
-    # Only the largest dark patch is removed, and only if it is a real area (>= 0.5 % of the oval),
-    # so the board's own black segments still count. Its border is removed too (dilate), because
-    # the edge between board and dark area is not about focus.
     dark = ((gray <= policy["blocked_black_level"]) & inside).astype(np.uint8)
     n, labels, stats, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
     if n > 1:
@@ -58,12 +55,12 @@ def check_blur(gray, policy):
     # Reason being if we cut and then measure, the cut would be super
     # sharp between the edge and the cut. So it would give false information
 
-    # Can we trust the sharpness number? Heavy noise can still get through the median filter,
+    # Heavy noise can still get through the median filter,
     # and low contrast makes it worse, because the stretch above amplifies the noise too.
     # Measured here; verdict.py compares them with blur_max_noise / blur_min_contrast.
     # contrast: how much of the 0-255 brightness range the oval uses (dim bar = low)
     contrast = float(hi - lo)
-    # noise: Immerkaer (1996) fast noise estimate. This 3x3 kernel cancels flat areas and
+    # This 3x3 kernel cancels flat areas and
     # straight edges, so what is left is mostly noise. Result is roughly the noise strength in
     # brightness steps (0-255 scale), measured on the picture before stretching.
     # Only the flattest 30% of the oval is used: there, real detail can't be mistaken for noise.
