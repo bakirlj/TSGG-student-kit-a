@@ -26,20 +26,57 @@ def check_blur(gray, policy):
     # Oval mask around the scoring area (same oval as the other checks)
     inside = make_roi(h, w, policy) #True inside oval, false otherwise
 
+    # Leave out a dark blocked area (e.g. wood/cabinet after the camera moved a bit). It is flat,
+    # has no edges, and would pull the average sharpness down although the board itself is sharp.
+    # Only the largest dark patch is removed, and only if it is a real area (>= 0.5 % of the oval),
+    # so the board's own black segments still count. Its border is removed too (dilate), because
+    # the edge between board and dark area is not about focus.
+    dark = ((gray <= policy["blocked_black_level"]) & inside).astype(np.uint8)
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
+    if n > 1:
+        biggest = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+        if stats[biggest, cv2.CC_STAT_AREA] >= 0.005 * inside.sum():
+            blocked_area = cv2.dilate((labels == biggest).astype(np.uint8), np.ones((7, 7), np.uint8))
+            visible = inside & (blocked_area == 0)
+            if visible.sum() > 0.2 * inside.sum():   # keep the whole oval if almost nothing is left
+                inside = visible
+
     # the brightness that 1% of the pixels are darker than, and
     # the brightness that 99% are darker than
     lo, hi = np.percentile(gray[inside], [1, 99])
     stretched = (gray.astype(np.float64) - lo) * (255.0 / max(hi - lo, 1))
     stretched = np.clip(stretched, 0, 255)
 
-    lap = cv2.Laplacian(stretched, cv2.CV_64F)
+    # Median 3x3: replaces each pixel by the middle value of its 3x3 neighbourhood. That removes
+    # single noisy pixels (grain from a dim bar) but keeps real edges, so noise can't fake sharpness.
+    denoised = cv2.medianBlur(stretched.astype(np.uint8), 3).astype(np.float64)
+
+    lap = cv2.Laplacian(denoised, cv2.CV_64F)
     sharpness = float(lap[inside].var())
 
     # We compute the Laplacian on the whole picture then cut out the oval
     # Reason being if we cut and then measure, the cut would be super
     # sharp between the edge and the cut. So it would give false information
-    return {"sharpness": round(sharpness, 1)}
 
+    # Can we trust the sharpness number? Heavy noise can still get through the median filter,
+    # and low contrast makes it worse, because the stretch above amplifies the noise too.
+    # Measured here; verdict.py compares them with blur_max_noise / blur_min_contrast.
+    # contrast: how much of the 0-255 brightness range the oval uses (dim bar = low)
+    contrast = float(hi - lo)
+    # noise: Immerkaer (1996) fast noise estimate. This 3x3 kernel cancels flat areas and
+    # straight edges, so what is left is mostly noise. Result is roughly the noise strength in
+    # brightness steps (0-255 scale), measured on the picture before stretching.
+    # Only the flattest 30% of the oval is used: there, real detail can't be mistaken for noise.
+    smooth = cv2.GaussianBlur(gray.astype(np.float64), (0, 0), 1.5)
+    gradient = np.hypot(cv2.Sobel(smooth, cv2.CV_64F, 1, 0), cv2.Sobel(smooth, cv2.CV_64F, 0, 1))
+    flat = inside & (gradient <= np.percentile(gradient[inside], 30))
+    kernel = np.array([[1, -2, 1], [-2, 4, -2], [1, -2, 1]], float)
+    residual = np.abs(cv2.filter2D(gray.astype(np.float64), -1, kernel))
+    noise = float(np.sqrt(np.pi / 2) * residual[flat].mean() / 6)
+
+    return {"sharpness": round(sharpness, 1),
+            "contrast": round(contrast, 1),
+            "noise": round(noise, 2)}
 
 def check_glare(gray, policy):
     h, w = gray.shape

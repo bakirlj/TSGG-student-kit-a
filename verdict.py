@@ -11,6 +11,10 @@ RULES = [
     ("bright",       "exposure", "mean_brightness",    "bright_min_mean",        ">"),
     ("glare",        "glare",    "largest_blob_share", "glare_min_blob_share",   ">"),
     ("blocked_view", "blocked",  "largest_dark_share", "blocked_min_dark_share", ">"),
+    # Before blurry: if the picture is too grainy or too dim, the sharpness number can't be trusted
+    # (noise looks like sharp detail), so we say that instead of a possibly wrong "OK" or "blurry".
+    ("noisy",        "blur",     "noise",              "blur_max_noise",         ">"),
+    ("low_contrast", "blur",     "contrast",           "blur_min_contrast",      "<"),
     ("blurry",       "blur",     "sharpness",          "blur_min_sharpness",     "<"),
 ]
 
@@ -21,6 +25,10 @@ MESSAGES = {
     "glare": "A bright white patch covers {value:.1%} of the board (limit {limit:.1%}).",
     "blocked_view": "A dark area covers {value:.1%} of the scoring area (limit {limit:.1%}). "
                     "The camera has probably moved.",
+    "noisy": "The picture is too grainy to judge sharpness (noise {value:.2f}, limit {limit}). "
+             "Please take a look at the picture.",
+    "low_contrast": "The picture is too dim to judge sharpness (contrast {value:.0f}, needs at least {limit}). "
+                    "Please take a look at the picture.",
     "blurry": "The picture is blurry (sharpness {value:.0f}, needs at least {limit:.0f}).",
 }
 ACTIONS = {
@@ -29,6 +37,8 @@ ACTIONS = {
     "glare": "Find the light hitting the board (disco lights, sunlight through a window) and move, "
              "dim or shade it. If it comes and goes, check again at another time of day.",
     "blocked_view": "Check the camera mount and realign the camera so the whole board is visible.",
+    "noisy": "Improve the lighting around the board: in a dim room the camera picture becomes grainy.",
+    "low_contrast": "Improve the lighting around the board, then check the picture again.",
     "blurry": "Clean the lens. If it is still blurry, refocus the camera and check that it is mounted firmly.",
 }
 

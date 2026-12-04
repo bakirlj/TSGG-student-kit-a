@@ -1,0 +1,5 @@
+{"name": "47-noisy-2",
+ "why": "synthetic: sharp ok-8 with grain (noise sd 6); a noisy sharp and a noisy blurry picture score alike, so the checker says it can't judge",
+ "rules": ["R1"],
+ "input": {"frame": "frames/noisy-2.png"},
+ "expect": {"code": "noisy"}}
