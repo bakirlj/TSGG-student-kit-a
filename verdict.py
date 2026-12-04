@@ -63,3 +63,14 @@ def build_answer(measurements, policy):
                      "also_found": also_found,
                      "checks": checks,
                      "measurements": measurements}}  # every number each check measured, under its own name
+
+
+def unreadable_answer(frame):
+    """Answer when the picture can't be read (missing, damaged or not an image).
+    Same keys as build_answer, so every reader can rely on one shape; there is nothing to measure."""
+    return {"code": "unreadable",
+            "args": {"message": f"The picture {frame} could not be read (missing, damaged or not an image).",
+                     "action": "Check that the camera is sending pictures, then try again.",
+                     "also_found": [],
+                     "checks": {},
+                     "measurements": {}}}

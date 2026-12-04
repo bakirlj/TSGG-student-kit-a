@@ -1,0 +1,5 @@
+{"name": "36-unreadable",
+ "why": "a missing picture gives an honest answer instead of a crash",
+ "rules": [],
+ "input": {"frame": "frames/does-not-exist.png"},
+ "expect": {"code": "unreadable"}}

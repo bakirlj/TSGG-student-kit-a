@@ -7,14 +7,17 @@ import sys
 import cv2
 
 from checks import to_work_size, check_blur, check_glare, check_exposure, check_blocked
-from verdict import build_answer
+from verdict import build_answer, unreadable_answer
 
 request = json.load(sys.stdin)
 data, policy = request["input"], request["policy"]
 
 # data["frame"] is a path such as "frames/blurry-1.png", relative to the root of your repo.
 img = cv2.imread(data["frame"])
-assert img is not None, "Couldn't find any image, check the file name and folder"
+if img is None:
+    # Missing, damaged or not an image: answer in the normal format instead of crashing
+    json.dump(unreadable_answer(data["frame"]), sys.stdout)
+    sys.exit(0)
 
 gray = to_work_size(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), policy)
 measurements = {"blur": check_blur(gray, policy),
