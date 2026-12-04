@@ -8,16 +8,17 @@ import cv2
 import numpy as np
 
 
-def make_roi(h, w, policy):
+def make_roi(h, w, policy, scale=1.0):
     """Region of interest: the oval around the scoring area, as fractions of the picture (policy "roi").
     Returns a True/False grid of size h x w: True inside the oval. Shared by every check,
-    so they all look at the same part of the board. Without "roi" in the policy, the whole picture is used."""
+    so they all look at the same part of the board. Without "roi" in the policy, the whole picture is used.
+    scale < 1 makes the same oval smaller around the same centre (0.8 = about the double ring)."""
     roi_cfg = policy.get("roi")
     if not roi_cfg:
         return np.ones((h, w), bool)
     roi = np.zeros((h, w), np.uint8)
     center = (round(roi_cfg["cx"] * w), round(roi_cfg["cy"] * h))
-    axes = (round(roi_cfg["rx"] * w), round(roi_cfg["ry"] * h))
+    axes = (round(roi_cfg["rx"] * scale * w), round(roi_cfg["ry"] * scale * h))
     cv2.ellipse(roi, center, axes, 0, 0, 360, 1, -1)
     return roi.astype(bool)
 
@@ -79,7 +80,8 @@ def check_blocked(gray, policy):
     # A moved camera shows a dark area (wood / cabinet around the board) where the board should be.
     # Only the scoring area counts: a smaller oval, about up to the double ring (blocked_roi_scale),
     # so dark in the outer number ring after a small move is not a fault.
-    roi = make_roi(gray, policy, policy["blocked_roi_scale"])
+    h, w = gray.shape
+    roi = make_roi(h, w, policy, policy["blocked_roi_scale"])
     dark = (gray <= policy["blocked_black_level"]) & roi # almost black pixels inside the scoring area
     n, labels, stats, _ = cv2.connectedComponentsWithStats(dark.astype(np.uint8), connectivity=8)
     biggest = int(stats[1:, cv2.CC_STAT_AREA].max()) if n > 1 else 0
@@ -120,6 +122,6 @@ else:
     code = None
 
 # Each check's numbers stay under its own name, so two checks can never overwrite each other's keys
-answer = {"code": code, "args": {"blur": blur, "glare": glare}}
+answer = {"code": code, "args": {**blur, **glare, **exposure, **blocked}}
 
 json.dump(answer, sys.stdout)
