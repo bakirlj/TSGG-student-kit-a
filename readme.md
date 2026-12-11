@@ -110,23 +110,6 @@ The report opens in your browser. It is also saved as `report.html` in the proje
 
 ---
 
-## Troubleshooting
-
-| What you see | Why | What to do |
-|---|---|---|
-| *This needs Python 3.12, 3.13, 3.14 or 3.15* | Python is missing, too old/new, or not on PATH | Install Python 3.12 (step 2), then try again |
-| *No matching distribution found for numpy==2.5.5* | Your Python is not 3.12 to 3.15 | Make `.venv` with Python 3.12 (step 2) |
-| Typing `python` opens the Microsoft Store | That is a Windows placeholder, not real Python | Install Python (step 2). `check.bat` skips the placeholder on its own |
-| *ensurepip is not available* / venv fails (Linux) | The venv module is a separate package on Debian/Ubuntu | `sudo apt install python3-venv`, then `rm -rf .venv` and try again. Or use option B |
-| *No module named cv2* (Linux / macOS) | It was started with `python3` instead of `.venv/bin/python`, or the install failed | Start it with `.venv/bin/python report.py`. If the setup check fails, redo the setup |
-| *No matching distribution found* (Linux / macOS) | `python3` is not 3.12 to 3.15 | Use option B |
-| Something is broken after trying different things | Mixed installs, e.g. `opencv-python` and `opencv-python-headless` together | `rm -rf .venv` and do the setup again |
-| *Setup failed* | No internet, or the download was interrupted | Check the connection and run it again. Still failing: delete `.venv` and retry |
-| *No pictures found* | The dropped files are not pictures, or the folder is empty | Use `.png`, `.jpg` or `.bmp` files |
-| The report doesn't open | No default browser is set | Open `report.html` in the project folder yourself |
-
----
-
 ## Supported versions
 
 Everyone uses the same library versions, pinned in `requirements.txt`:
@@ -146,40 +129,7 @@ only if all cases still pass. `check.bat` then sets up the new versions on every
 
 ---
 
-## For developers
-
-### Setting it up by hand
-
-```
-py -3.12 -m venv .venv          # Windows   (Linux / macOS: python3.12 -m venv .venv)
-.venv\Scripts\activate          # Windows
-source .venv/bin/activate       # Linux / macOS
-pip install -r requirements.txt
-```
-
-### Running from the command line
-
-```
-python report.py frames/ok-1.png        # HTML report
-python show.py frames/ok-1.png          # same answers, printed in the terminal
-python run.py < input.json              # raw JSON answer, one picture
-```
-
-`run.py` reads `{"input": {"frame": "path/to/picture.png"}, "policy": {...}}` on stdin
-(the `policy` is the contents of `policy.json`) and writes the answer as JSON on stdout.
-This is how other programs should call the checker.
-
-Set `NO_BROWSER=1` to stop `report.py` from opening the browser.
-
-### Tests
-
-The test cases are in `cases/`. Run them with [Babashka](https://babashka.org/):
-
-```
-bb conform
-```
-
-### Project layout
+## Project layout
 
 | File | What it does |
 |---|---|
