@@ -1,26 +1,36 @@
 #!/usr/bin/env python3
-"""Starter: reads {"input": ..., "policy": ...} on stdin and writes one JSON answer on stdout.
-Replace the body with your own program, in any language."""
+"""Camera checker: reads {"input": ..., "policy": ...} on stdin and writes one JSON answer on stdout.
+checks.py measures, verdict.py decides and explains; this file only reads the input and writes the answer."""
 import json
 import sys
 
-import cv2 
+from checks import read_picture, to_work_size, check_blur, check_glare, check_exposure, check_blocked
+from verdict import build_answer, unreadable_answer
 
+# A broken request (not JSON, no "input"/"frame") gets the normal answer format, not a Python traceback.
+# A missing policy key still crashes on purpose: that is our own setup error and bb conform must show it.
+try:
+    # Read bytes, not text: json then detects UTF-8 itself (so a name like "bilde_ø.png" survives on Windows)
+    # and also accepts the BOM that PowerShell adds when you pipe into python.
+    request = json.loads(sys.stdin.buffer.read())
+    frame, policy = request["input"]["frame"], request["policy"]
+    if not isinstance(frame, str):
+        raise TypeError("frame must be a path")
+except (ValueError, KeyError, TypeError):
+    json.dump(unreadable_answer(None, "the request was not in the expected format"), sys.stdout)
+    sys.exit(0)
 
-request = json.load(sys.stdin)
-data, policy = request["input"], request["policy"]
+# frame is a path such as "frames/blurry-1.png", relative to the root of your repo.
+gray, reason = read_picture(frame)
+if gray is None:
+    # Missing, empty, damaged or not an image: answer in the normal format instead of crashing
+    json.dump(unreadable_answer(frame, reason), sys.stdout)
+    sys.exit(0)
 
-img = cv2.imread(data["frame"])
+gray = to_work_size(gray, policy)
+measurements = {"blur": check_blur(gray, policy),
+                "glare": check_glare(gray, policy),
+                "exposure": check_exposure(gray, policy),
+                "blocked": check_blocked(gray, policy)}
 
-assert img is not None, "Couldn't find any image, check the file name and folder"
-
-gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-sharpness = float(cv2.Laplacian(gray, cv2.CV_64F).var())
-
-code = "blurry" if sharpness < policy["blur_min_sharpness"] else None
-
-# data["frame"] is a path such as "frames/blurry-1.png", relative to the root of your repo.
-answer = {"code": code, "args": {"sharpness": round(sharpness,1)}}
-json.dump(answer, sys.stdout)
-
-
+json.dump(build_answer(measurements, policy), sys.stdout)

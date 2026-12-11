@@ -1,0 +1,5 @@
+{"name": "46-noisy-1",
+ "why": "synthetic: blurry-3 with grain (noise sd 6); without the noise check it scored as sharp (240) and passed as OK",
+ "rules": ["R1"],
+ "input": {"frame": "frames/noisy-1.png"},
+ "expect": {"code": "noisy"}}

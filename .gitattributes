@@ -1,0 +1,2 @@
+# Keep Windows line endings in the .bat file, or cmd can misread it.
+*.bat text eol=crlf

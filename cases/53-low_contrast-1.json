@@ -1,0 +1,5 @@
+{"name": "53-low_contrast-1",
+ "why": "synthetic: blurry-6 in a dim bar (50 % light), no grain. Known issue: blocked_view fires first, because the board's black segments fall under blocked_black_level",
+ "rules": ["R1"],
+ "input": {"frame": "frames/low_contrast-1.png"},
+ "expect": {"code": "low_contrast"}}

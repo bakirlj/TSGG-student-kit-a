@@ -1,0 +1,5 @@
+{"name": "48-noisy-3",
+ "why": "synthetic: blurry-3 in a dim bar (60 % light) with grain (noise sd 4). Known issue: blocked_view fires first, because the board's black segments fall under blocked_black_level",
+ "rules": ["R1"],
+ "input": {"frame": "frames/noisy-3.png"},
+ "expect": {"code": "noisy"}}

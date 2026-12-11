@@ -1,0 +1,5 @@
+{"name": "15-ok-15",
+ "why": "synthetic: ok-2 with a little grain (noise sd 3); noise stays under the limit, so the picture is OK",
+ "rules": ["R1"],
+ "input": {"frame": "frames/ok-15.png"},
+ "expect": {"code": null}}

@@ -1,0 +1,5 @@
+{"name": "08-ok-8",
+ "why": "ok-4 resized to 720p and blurred with GaussianBlur sigma 1.5; judged OK by eye; sharpness 215 is inside the blur grey zone (180-220), so it is too close to call: borderline",
+ "rules": ["R1"],
+ "input": {"frame": "frames/ok-8.png"},
+ "expect": {"code": "borderline"}}
