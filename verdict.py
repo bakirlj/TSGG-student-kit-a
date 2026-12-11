@@ -162,10 +162,10 @@ def build_answer(measurements, policy):
                      "measurements": measurements}}  # every number each check measured, under its own name
 
 
-def unreadable_answer(frame):
-    """Answer when the picture can't be read (missing, damaged or not an image).
+def unreadable_answer(frame, reason="missing, damaged or not an image"):
+    """Answer when the picture can't be read; reason says why in plain words (see checks.read_picture).
     Same keys as build_answer, so every reader can rely on one shape; there is nothing to measure."""
-    text = f"The picture {frame} could not be read (missing, damaged or not an image)."
+    text = f"The picture {frame} could not be read: {reason}." if frame else f"No picture could be checked: {reason}."
     action = "Check that the camera is sending pictures, then try again."
     return {"code": "unreadable",
             "args": {"summary": "The picture could not be read.",
