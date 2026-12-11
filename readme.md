@@ -142,3 +142,29 @@ only if all cases still pass. `check.bat` then sets up the new versions on every
 | `check.bat` | Windows one-click start: finds Python, sets up `.venv`, runs `report.py` |
 | `cases/` | Test cases: picture plus expected answer |
 | `frames/` | Example pictures |
+
+---
+
+## AI usage
+
+We used an AI assistant (Claude, through Claude Code) during this project. This is what it was used for:
+
+**Ideas and advice**
+- Bouncing ideas: how to measure blur without model training (Laplacian variance), and how to
+  handle noise, dim pictures, glare and blocked views.
+- Explaining OpenCV and NumPy concepts, since we were new to both.
+- Advice on picking thresholds, the "borderline" grey zone, and the order in which faults are reported.
+- Reviewing our code and merges for bugs, and finding why tests failed.
+
+**Code generation**
+- Parts of `checks.py` (the blur check: contrast stretch, noise estimate, leaving the blocked area out),
+  first explained step by step and then written or improved with AI help.
+- `verdict.py` (rules and user-friendly messages), `report.py` (the HTML report), `check.bat`,
+  and changes to `show.py`.
+- Choosing library versions that work on every supported Python, and testing them.
+
+**Test pictures and cases**
+- Helper scripts that change pictures: they add blur (Gaussian blur at different strengths),
+  glare and noise to good pictures, so we had test pictures for each fault.
+  These scripts were removed after the pictures were made.
+- Many of the test cases in `cases/`.
