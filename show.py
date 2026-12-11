@@ -15,7 +15,7 @@ from verdict import RULES
 
 PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".bmp")
 # Faults are listed in the order the checker tests them; "unreadable" and run errors come last.
-FAULT_ORDER = [rule[0] for rule in RULES] + ["unreadable", "error"]
+FAULT_ORDER = [rule[0] for rule in RULES] + ["borderline", "unreadable", "error"]
 
 # Colours only in a real terminal, so text piped into a file stays clean. NO_COLOR=1 turns them off.
 USE_COLOUR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
@@ -29,6 +29,10 @@ def green(text):
 
 def red(text):
     return f"\033[31m{text}\033[0m" if USE_COLOUR else text
+
+
+def yellow(text):
+    return f"\033[33m{text}\033[0m" if USE_COLOUR else text
 
 
 def natural(name):
@@ -60,15 +64,17 @@ def check(frame, policy):
 
 def print_answer(frame, answer):
     args = answer["args"]
-    verdict = red(answer["code"]) if answer["code"] else green("OK")
+    unsure = answer["code"] in ("noisy", "low_contrast", "borderline")   # "can't judge", not a camera fault
+    verdict = (yellow if unsure else red)(answer["code"]) if answer["code"] else green("OK")
     print(f"{frame}: {verdict}")
-    print(f"  {args['message']}")
-    if args.get("action"):
-        print(f"  What to do: {args['action']}")
-    if args.get("also_found"):
-        print(f"  Also found: {red(', '.join(args['also_found']))}")
+    print(f"  {args.get('summary', args['message'])}")
+    # One block per problem: what is wrong, then what to do about it
+    for problem in args.get("problems", []):
+        print(f"  - {problem['title']}: {problem['text']}")
+        print(f"    What to do: {problem['action']}")
+    marks = {"fault": red("FAULT"), "close": yellow("CLOSE"), "ok": green("ok")}
     for name, item in args.get("checks", {}).items():
-        mark = red("FAULT") if item["fault"] else green("ok")
+        mark = marks[item.get("status", "fault" if item["fault"] else "ok")]
         print(f"    {name:13s} {item['value']:>9} (limit {item['limit']}) {mark}")
     print()
 
@@ -97,15 +103,21 @@ def main():
         sys.exit(__doc__)
 
     results = [(frame, check(frame, policy)) for frame in frames]
-    faults = [r for r in results if r[1]["code"]]
+    unsure_codes = ("noisy", "low_contrast", "borderline")   # "can't judge": not a camera fault
+    faults = [r for r in results if r[1]["code"] and r[1]["code"] not in unsure_codes]
+    unsure = [r for r in results if r[1]["code"] in unsure_codes]
     ok = [r for r in results if not r[1]["code"]]
-    faults.sort(key=lambda r: (FAULT_ORDER.index(r[1]["code"]) if r[1]["code"] in FAULT_ORDER
-                               else len(FAULT_ORDER), natural(r[0])))
+    order = lambda r: (FAULT_ORDER.index(r[1]["code"]) if r[1]["code"] in FAULT_ORDER
+                       else len(FAULT_ORDER), natural(r[0]))
+    faults.sort(key=order)
+    unsure.sort(key=order)
     ok.sort(key=lambda r: natural(r[0]))
 
     print_group("FAULTS", faults, full, red)
+    print_group("CAN'T JUDGE (please have a look)", unsure, full, yellow)
     print_group("OK", ok, full, green)
-    print(f"{len(results)} pictures: {red(f'{len(faults)} with a fault')}, {green(f'{len(ok)} OK')}")
+    n_fault, n_unsure, n_ok = f"{len(faults)} with a fault", f"{len(unsure)} can't judge", f"{len(ok)} OK"
+    print(f"{len(results)} pictures: {red(n_fault)}, {yellow(n_unsure)}, {green(n_ok)}")
 
 
 if __name__ == "__main__":

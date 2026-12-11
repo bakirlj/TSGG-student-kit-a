@@ -24,11 +24,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".bmp")
 OUT = os.path.join(HERE, "report.html")
 
-# "can't judge" codes get their own colour: they are not a fault of the camera, the picture is just too poor to tell
-UNSURE = {"noisy", "low_contrast"}
+# "can't judge" codes get their own colour: not a fault of the camera, the picture is too poor or too close to tell
+UNSURE = {"noisy", "low_contrast", "borderline"}
 TITLES = {None: "OK", "blurry": "Blurry", "glare": "Glare", "blocked_view": "Blocked view",
           "dark": "Too dark", "bright": "Too bright", "noisy": "Can't judge: grainy",
-          "low_contrast": "Can't judge: too dim", "error": "Could not check"}
+          "low_contrast": "Can't judge: too dim", "borderline": "Can't judge: borderline",
+          "unreadable": "Could not check", "error": "Could not check"}
 
 
 def collect(args):
@@ -83,13 +84,19 @@ def card(path, answer):
     code, args = answer["code"], answer["args"]
     kind = status(code)
     e = html.escape
-    rows = "".join(
-        f'<tr class="{"bad" if c["fault"] else ""}"><td>{e(name.replace("_", " "))}</td>'
-        f'<td>{fmt(c["value"])}</td><td>{fmt(c["limit"])}</td>'
-        f'<td>{"fault" if c["fault"] else "ok"}</td></tr>'
-        for name, c in args.get("checks", {}).items())
-    also = "".join(f'<span class="chip">{e(TITLES.get(a, a))}</span>' for a in args.get("also_found", []))
-    action = f'<p class="action"><b>What to do:</b> {e(args["action"])}</p>' if args.get("action") else ""
+    def row(name, c):
+        st = c.get("status", "fault" if c["fault"] else "ok")
+        return (f'<tr class="{ {"fault": "bad", "close": "near"}.get(st, "") }"><td>{e(name.replace("_", " "))}</td>'
+                f'<td>{fmt(c["value"])}</td><td>{fmt(c["limit"])}</td>'
+                f'<td>{ {"close": "close to limit"}.get(st, st) }</td></tr>')
+    rows = "".join(row(name, c) for name, c in args.get("checks", {}).items())
+    # One block per problem: what is wrong and what to do. Several problems are each explained.
+    problems = "".join(
+        f'<div class="problem"><b>{e(p["title"])}</b><p>{e(p["text"])}</p>'
+        f'<p class="action"><b>What to do:</b> {e(p["action"])}</p></div>'
+        for p in args.get("problems", []))
+    if not problems and args.get("action"):   # an answer without "problems" (e.g. from an older run.py)
+        problems = f'<p class="msg">{e(args.get("message", ""))}</p><p class="action"><b>What to do:</b> {e(args["action"])}</p>'
     img = thumbnail(path)
     return f"""
     <article class="card {kind}" data-kind="{kind}">
@@ -97,9 +104,8 @@ def card(path, answer):
       <div class="body">
         <div class="head"><span class="badge">{e(TITLES.get(code, str(code)))}</span>
           <span class="file" title="{e(path)}">{e(os.path.basename(path))}</span></div>
-        <p class="msg">{e(args.get("message", ""))}</p>
-        {action}
-        {f'<div class="also">Also found: {also}</div>' if also else ''}
+        <p class="msg summary">{e(args.get("summary", args.get("message", "")))}</p>
+        {problems}
         {f'<details><summary>Numbers behind the answer</summary><table><tr><th>check</th><th>value</th><th>limit</th><th></th></tr>{rows}</table></details>' if rows else ''}
       </div>
     </article>"""
@@ -136,14 +142,16 @@ PAGE = """<!doctype html>
   .badge {{ background:var(--cb); color:var(--c); font-weight:600; padding:3px 10px; border-radius:999px; white-space:nowrap; }}
   .file {{ color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }}
   .msg {{ margin:0 0 8px; }}
+  .summary {{ font-weight:600; }}
+  .problem {{ border-left:3px solid var(--c); padding:2px 0 2px 10px; margin:0 0 10px; font-size:14px; }}
+  .problem p {{ margin:2px 0 6px; }}
   .action {{ margin:0 0 8px; padding:8px 10px; background:var(--bg); border-radius:8px; font-size:14px; }}
-  .also {{ font-size:14px; color:var(--muted); margin-bottom:8px; }}
-  .chip {{ display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 8px; margin:2px 2px 0 0; color:var(--text); }}
   details {{ font-size:14px; }} summary {{ cursor:pointer; color:var(--muted); }}
   table {{ width:100%; border-collapse:collapse; margin-top:8px; font-variant-numeric:tabular-nums; }}
   th, td {{ text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); }}
   td:nth-child(2), td:nth-child(3), th:nth-child(2), th:nth-child(3) {{ text-align:right; }}
   tr.bad td {{ color:var(--fault); font-weight:600; }}
+  tr.near td {{ color:var(--unsure); font-weight:600; }}
   @media (max-width:520px) {{ header, main {{ padding-left:16px; padding-right:16px; }} }}
 </style></head>
 <body>

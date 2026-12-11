@@ -3,3 +3,13 @@ __pycache__/
 .venv/
 .env
 .vscode/
+
+# Generated every run (python report.py / check.bat, or show.py output saved to a file)
+report.html
+results.txt
+
+# Operating system and editor junk
+Thumbs.db
+desktop.ini
+.DS_Store
+.idea/

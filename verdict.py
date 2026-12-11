@@ -1,7 +1,9 @@
 """Deciding and explaining: turns the numbers measured in run.py into the answer.
 
 The order of checks and how each value is compared with its limit live in RULES, the texts for
-people in MESSAGES and ACTIONS. A value exactly at its limit is OK; a fault is strictly beyond it.
+people in PROBLEMS. A value exactly at its limit is OK; a fault is strictly beyond it.
+A check can have a grey zone (GREY_ZONES): close to its limit, on either side, the answer is
+"borderline" instead of a sure OK or fault, because a human could judge either way there.
 """
 
 # One row per fault, in the order they are checked: the first fault found becomes "code".
@@ -18,59 +20,139 @@ RULES = [
     ("blurry",       "blur",     "sharpness",          "blur_min_sharpness",     "<"),
 ]
 
-# Text for people: what is wrong (with the number and the limit) and what a technician should do.
-MESSAGES = {
-    "dark": "The picture is almost black (average brightness {value:.0f}, limit {limit}).",
-    "bright": "The picture is almost white (average brightness {value:.0f}, limit {limit}).",
-    "glare": "A bright white patch covers {value:.1%} of the board (limit {limit:.1%}).",
-    "blocked_view": "A dark area covers {value:.1%} of the scoring area (limit {limit:.1%}). "
-                    "The camera has probably moved.",
-    "noisy": "The picture is too grainy to judge sharpness (noise {value:.2f}, limit {limit}). "
-             "Please take a look at the picture.",
-    "low_contrast": "The picture is too dim to judge sharpness (contrast {value:.0f}, needs at least {limit}). "
-                    "Please take a look at the picture.",
-    "blurry": "The picture is blurry (sharpness {value:.0f}, needs at least {limit:.0f}).",
+# Grey zone per check, as a share of its limit (policy key). 0.10 with limit 200 = 180 to 220.
+# Only blur has one now: for the other checks the data showed no real grey zone (see DECISIONS).
+GREY_ZONES = {"blurry": "blur_grey_zone"}
+
+# Short phrase per problem, used to sum up several problems in one sentence.
+PHRASES = {
+    "dark": "the picture is almost black",
+    "bright": "the picture is almost white",
+    "glare": "there is a bright reflection on the board",
+    "blocked_view": "part of the board is hidden",
+    "noisy": "the picture is too grainy to judge sharpness",
+    "low_contrast": "the picture is too dim to judge sharpness",
+    "blurry": "the picture is blurry",
+    "borderline": "the sharpness is too close to the limit to be sure",
 }
-ACTIONS = {
-    "dark": "Check that the camera and the board lights are on and that nothing covers the lens.",
-    "bright": "Check for strong light shining straight into the camera.",
-    "glare": "Find the light hitting the board (disco lights, sunlight through a window) and move, "
-             "dim or shade it. If it comes and goes, check again at another time of day.",
-    "blocked_view": "Check the camera mount and realign the camera so the whole board is visible.",
-    "noisy": "Improve the lighting around the board: in a dim room the camera picture becomes grainy.",
-    "low_contrast": "Improve the lighting around the board, then check the picture again.",
-    "blurry": "Clean the lens. If it is still blurry, refocus the camera and check that it is mounted firmly.",
+
+# Title, explanation and what to do, per problem. {value}, {limit} and {pct} (value as % of the
+# limit) are filled in; {how} is a word for how bad it is (see severity()).
+PROBLEMS = {
+    "dark": ("Too dark",
+             "The picture is almost black: average brightness {value:.0f} out of 255, it should be above {limit}.",
+             "Check that the camera and the board lights are on and that nothing covers the lens."),
+    "bright": ("Too bright",
+               "The picture is almost white: average brightness {value:.0f} out of 255, it should be below {limit}.",
+               "Check for strong light shining straight into the camera."),
+    "glare": ("Glare",
+              "A bright reflection covers {value:.1%} of the board (we allow up to {limit:.1%}). "
+              "Darts landing in that spot may not be seen.",
+              "Find the light hitting the board (disco lights, sunlight through a window) and move, dim or "
+              "shade it. If it comes and goes, check again at another time of day."),
+    "blocked_view": ("Blocked view",
+                     "Part of the board is hidden: a dark area covers {value:.1%} of the scoring area "
+                     "(we allow up to {limit:.1%}). The camera has probably been knocked or has moved.",
+                     "Check the camera mount and realign the camera so the whole board is visible."),
+    "noisy": ("Can't judge: grainy",
+              "The picture is so grainy that we can't tell whether it is sharp: grain looks like sharp detail "
+              "to the checker (noise {value:.1f}, we allow up to {limit}). Please have a look at the picture yourself.",
+              "Improve the lighting around the board: in a dim room the camera picture becomes grainy."),
+    "low_contrast": ("Can't judge: too dim",
+                     "The picture is so dim and flat that we can't judge its sharpness "
+                     "(contrast {value:.0f}, it should be at least {limit}). Please have a look at the picture yourself.",
+                     "Improve the lighting around the board, then check the picture again."),
+    "blurry": ("Blurry",
+               "The board looks {how}. Its sharpness score is {value:.0f}, while a sharp picture scores at "
+               "least {limit:.0f} (this picture reaches {pct:.0f}% of that).",
+               "Clean the lens first. If it is still blurry, refocus the camera and check that it is mounted firmly."),
+    "borderline": ("Can't judge: borderline",
+                   "The sharpness score ({value:.0f}) is very close to the limit ({limit:.0f}). The picture may "
+                   "well be fine, but it is too close to call automatically.",
+                   "Have a look at the picture: if the wires and numbers are crisp, nothing needs to be done. "
+                   "If not, clean the lens and check the focus."),
 }
+
+
+def severity(value, limit):
+    """A word for how far below the limit the sharpness is."""
+    share = value / limit if limit else 0
+    if share < 0.25:
+        return "very blurry, badly out of focus"
+    if share < 0.6:
+        return "clearly blurry"
+    return "slightly blurry"
 
 
 def evaluate(measurements, policy):
-    """Every check with its value, limit and whether it is a fault; plus the faults found, in rule order."""
+    """Every check with its value, limit and status ("ok", "close" or "fault");
+    plus the sure faults and the close calls, both in rule order."""
     checks = {}
     for code, group, number, limit_name, fault_if in RULES:
         value = measurements[group][number]
         limit = policy[limit_name]
-        fault = value < limit if fault_if == "<" else value > limit
-        checks[code] = {"value": value, "limit": limit, "fault": fault}
-    faults = [code for code in checks if checks[code]["fault"]]
-    return checks, faults
+        beyond = value < limit if fault_if == "<" else value > limit
+        zone = policy.get(GREY_ZONES.get(code), 0) * abs(limit)
+        status = "close" if abs(value - limit) <= zone else ("fault" if beyond else "ok")
+        checks[code] = {"value": value, "limit": limit, "status": status, "fault": status == "fault"}
+    faults = [code for code in checks if checks[code]["status"] == "fault"]
+    close = [code for code in checks if checks[code]["status"] == "close"]
+    return checks, faults, close
+
+
+def explain(code, check):
+    """One problem as {code, title, text, action} for people."""
+    title, text, action = PROBLEMS[code]
+    pct = 100 * check["value"] / check["limit"] if check["limit"] else 0
+    how = severity(check["value"], check["limit"])
+    return {"code": code, "title": title, "text": text.format(pct=pct, how=how, **check), "action": action}
+
+
+def summary(codes):
+    """One sentence that names every problem: 'Two problems: X, and Y.'"""
+    phrases = [PHRASES[c] for c in codes]
+    if len(phrases) == 1:
+        return phrases[0][0].upper() + phrases[0][1:] + "."
+    words = {2: "Two", 3: "Three", 4: "Four"}.get(len(phrases), str(len(phrases)))
+    return f"{words} problems: " + ", ".join(phrases[:-1]) + ", and " + phrases[-1] + "."
 
 
 def build_answer(measurements, policy):
-    checks, faults = evaluate(measurements, policy)
-    code = faults[0] if faults else None
-    # A dark or white picture makes the other checks meaningless (no edges, one big patch),
-    # so their results are not reported as extra faults.
-    also_found = [] if code in ("dark", "bright") else faults[1:]
-    if code:
-        message = MESSAGES[code].format(**checks[code])
-        action = ACTIONS[code]
+    checks, faults, close = evaluate(measurements, policy)
+    # A sure fault always wins over a close call; a close call only decides when nothing is surely wrong.
+    if faults:
+        code = faults[0]
+    elif close:
+        code = "borderline"
     else:
-        message = "The picture looks OK."
-        action = None
+        code = None
+    # A dark or white picture makes the other checks meaningless (no edges, one big patch),
+    # so their results are not reported as extra problems.
+    also_found = [] if code in ("dark", "bright") else [f for f in faults if f != code]
+
+    if code is None:
+        problems = []
+        short = "The picture looks OK."
+        message = short + " Every check is well within its limit."
+    else:
+        listed = [code] + also_found
+        problems = [explain("borderline" if c == "borderline" else c,
+                            checks["blurry"] if c == "borderline" else checks[c]) for c in listed]
+        # A close call next to a sure fault is still worth mentioning.
+        if code not in ("borderline", "dark", "bright") and "blurry" in close:
+            problems.append(explain("borderline", checks["blurry"]))
+            listed.append("borderline")
+        short = summary(listed)
+        message = short + " " + " ".join(p["text"] for p in problems)
     return {"code": code,
-            "args": {"message": message,
-                     "action": action,
+            "args": {"summary": short,      # one sentence naming every problem
+                     "message": message,    # the summary plus every explanation, as one text
+                     "action": " ".join(p["action"] for p in problems) or None,
+                     "problems": problems,  # one entry per problem: code, title, text, action
+                     "action": " ".join(p["action"] for p in problems) or None,
+                     "problems": problems,
                      "also_found": also_found,
+                     "close_calls": close,
                      "checks": checks,
                      "measurements": measurements}}  # every number each check measured, under its own name
 
@@ -78,9 +160,14 @@ def build_answer(measurements, policy):
 def unreadable_answer(frame):
     """Answer when the picture can't be read (missing, damaged or not an image).
     Same keys as build_answer, so every reader can rely on one shape; there is nothing to measure."""
+    text = f"The picture {frame} could not be read (missing, damaged or not an image)."
+    action = "Check that the camera is sending pictures, then try again."
     return {"code": "unreadable",
-            "args": {"message": f"The picture {frame} could not be read (missing, damaged or not an image).",
-                     "action": "Check that the camera is sending pictures, then try again.",
+            "args": {"summary": "The picture could not be read.",
+                     "message": text,
+                     "action": action,
+                     "problems": [{"code": "unreadable", "title": "Could not check", "text": text, "action": action}],
                      "also_found": [],
+                     "close_calls": [],
                      "checks": {},
                      "measurements": {}}}
