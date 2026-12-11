@@ -30,7 +30,7 @@
 - **Change request: "as little human interaction as possible: put pictures in, get what is wrong and why."**
   - *Our wish:* a full app, or fully automatic checks on the machines.
   - *What we did:* drag and drop onto `check.bat`, which opens an HTML report with the verdict, the
-    reason, the numbers and what to do. `run.py` (JSON in, JSON out) is the interface for full automation.
+    reason, the numbers and what to do.
   - *Compromise:* running it automatically needs the company's system (Game Core), which is outside our scope.
 - **Three outcomes instead of two:** OK, fault, or "can't judge, please have a look" (borderline, noisy,
   low contrast). An honest "not sure" is better than a confident wrong answer.
