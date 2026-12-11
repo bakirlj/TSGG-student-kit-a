@@ -14,10 +14,10 @@ fc /b requirements.txt .venv\requirements.installed >nul 2>&1
 if errorlevel 1 goto :setup
 goto :run
 
-rem --- 2. Find a supported Python: 3.11 to 3.14 (3.12 first, that is what CI uses) ---
+rem --- 2. Find a supported Python: 3.12 to 3.15 (3.12 first, that is what CI uses) ---
 :setup
 set "PY="
-for %%v in (3.12 3.13 3.14 3.11) do if not defined PY call :try py -%%v
+for %%v in (3.12 3.13 3.14 3.15) do if not defined PY call :try py -%%v
 if not defined PY call :try python
 if not defined PY goto :nopython
 
@@ -44,12 +44,12 @@ if errorlevel 1 pause
 exit /b
 
 :try
-%* -c "import sys; sys.exit(0 if (3, 11) <= sys.version_info[:2] <= (3, 14) else 1)" >nul 2>&1
+%* -c "import sys; sys.exit(0 if (3, 12) <= sys.version_info[:2] <= (3, 15) else 1)" >nul 2>&1
 if not errorlevel 1 set PY=%*
 exit /b
 
 :nopython
-echo This needs Python 3.11, 3.12, 3.13 or 3.14, and none of them was found.
+echo This needs Python 3.12, 3.13, 3.14 or 3.15, and none of them was found.
 echo To see which Pythons you have, type in a terminal:  py --list
 echo Install Python 3.12 from https://www.python.org/downloads/
 echo   and tick "Add python.exe to PATH" in the installer,

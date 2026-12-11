@@ -28,7 +28,7 @@ Click **Code > Download ZIP** on GitHub and unzip it, or clone it:
 git clone https://github.com/bakirlj/TSGG-student-kit-a.git
 ```
 
-### 2. Check that you have Python 3.11, 3.12, 3.13 or 3.14
+### 2. Check that you have Python 3.12, 3.13, 3.14 or 3.15
 
 Open a terminal and type:
 
@@ -43,9 +43,7 @@ If not, install Python 3.12. You can keep other versions installed next to it.
 - **Windows:** download it from [python.org](https://www.python.org/downloads/).
   In the installer, tick **"Add python.exe to PATH"**.
   Or run `winget install Python.Python.3.12`.
-- **Ubuntu / Debian:** `sudo apt install python3 python3-venv`
-  (Ubuntu 22.04 and older ship Python 3.10, which is too old: install 3.12 from the deadsnakes PPA or python.org)
-- **Fedora:** `sudo dnf install python3`
+- **Linux:** see *Linux / macOS* in step 3. It also covers a Python that is too old or too new.
 - **macOS:** `brew install python@3.12`, or download it from [python.org](https://www.python.org/downloads/)
 
 ### 3. Check your pictures
@@ -61,22 +59,52 @@ If `requirements.txt` changes later, it notices and offers to set it up again.
 
 #### Linux / macOS
 
-In the project folder, set it up once:
+Set it up once, in the project folder. Pick **A** or **B**.
+
+**A. Your `python3 --version` is 3.12, 3.13, 3.14 or 3.15**
+
+First make sure the venv module is there (it is a separate package on some systems):
+
+| System | Command |
+|---|---|
+| Ubuntu / Debian / Mint | `sudo apt install python3-venv` |
+| Fedora / Arch / macOS | nothing to do |
+
+Then:
 
 ```
-python3 -m venv .venv                  # or python3.12 -m venv .venv, if python3 is too old
-source .venv/bin/activate
-pip install -r requirements.txt
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 ```
 
-Then check your pictures:
+**B. Your Python is older or newer (or A failed)**
+
+Use [uv](https://docs.astral.sh/uv/). It downloads Python 3.12 for this project only.
+It needs no `sudo` and leaves your system Python alone:
 
 ```
-source .venv/bin/activate              # once per new terminal
-python report.py                       # every picture in frames/
-python report.py my-picture.png        # chosen pictures
-python report.py path/to/folder        # every picture in a folder
+curl -LsSf https://astral.sh/uv/install.sh | sh      # then open a new terminal
+rm -rf .venv
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
 ```
+
+**Check the setup.** This should print `numpy 2.5.5 opencv 4.11.0`:
+
+```
+.venv/bin/python -c "import numpy, cv2; print('numpy', numpy.__version__, 'opencv', cv2.__version__)"
+```
+
+**Then check your pictures:**
+
+```
+.venv/bin/python report.py                       # every picture in frames/
+.venv/bin/python report.py my-picture.png        # chosen pictures
+.venv/bin/python report.py path/to/folder        # every picture in a folder
+```
+
+Always start it with `.venv/bin/python`, not plain `python3`.
+That makes sure it uses the project's own versions, not whatever is installed on the computer.
 
 The report opens in your browser. It is also saved as `report.html` in the project folder.
 
@@ -86,11 +114,13 @@ The report opens in your browser. It is also saved as `report.html` in the proje
 
 | What you see | Why | What to do |
 |---|---|---|
-| *This needs Python 3.11, 3.12, 3.13 or 3.14* | Python is missing, too old/new, or not on PATH | Install Python 3.12 (step 2), then try again |
-| *No matching distribution found for numpy==2.3.5* | Your Python is not 3.11 to 3.14 | Make `.venv` with Python 3.12 (step 2) |
+| *This needs Python 3.12, 3.13, 3.14 or 3.15* | Python is missing, too old/new, or not on PATH | Install Python 3.12 (step 2), then try again |
+| *No matching distribution found for numpy==2.5.5* | Your Python is not 3.12 to 3.15 | Make `.venv` with Python 3.12 (step 2) |
 | Typing `python` opens the Microsoft Store | That is a Windows placeholder, not real Python | Install Python (step 2). `check.bat` skips the placeholder on its own |
-| *ensurepip is not available* / venv fails (Linux) | The venv module is a separate package on Debian/Ubuntu | `sudo apt install python3-venv`, delete `.venv`, try again |
-| *No module named cv2* (Linux / macOS) | The `.venv` is not active in this terminal | Run `source .venv/bin/activate` first |
+| *ensurepip is not available* / venv fails (Linux) | The venv module is a separate package on Debian/Ubuntu | `sudo apt install python3-venv`, then `rm -rf .venv` and try again. Or use option B |
+| *No module named cv2* (Linux / macOS) | It was started with `python3` instead of `.venv/bin/python`, or the install failed | Start it with `.venv/bin/python report.py`. If the setup check fails, redo the setup |
+| *No matching distribution found* (Linux / macOS) | `python3` is not 3.12 to 3.15 | Use option B |
+| Something is broken after trying different things | Mixed installs, e.g. `opencv-python` and `opencv-python-headless` together | `rm -rf .venv` and do the setup again |
 | *Setup failed* | No internet, or the download was interrupted | Check the connection and run it again. Still failing: delete `.venv` and retry |
 | *No pictures found* | The dropped files are not pictures, or the folder is empty | Use `.png`, `.jpg` or `.bmp` files |
 | The report doesn't open | No default browser is set | Open `report.html` in the project folder yourself |
@@ -103,8 +133,8 @@ Everyone uses the same library versions, pinned in `requirements.txt`:
 
 | | Version |
 |---|---|
-| Python | 3.11, 3.12, 3.13 or 3.14 (CI and recommended: **3.12**) |
-| numpy | **2.3.5** exactly |
+| Python | 3.12, 3.13, 3.14 or 3.15 (CI and recommended: **3.12**) |
+| numpy | **2.5.5** exactly |
 | OpenCV (`opencv-python-headless`) | **4.11.0.86** exactly |
 
 All test cases pass with these on Python 3.12 and 3.13. Other library versions may give
