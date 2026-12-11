@@ -53,7 +53,7 @@ PROBLEMS = {
                "The picture is almost white: average brightness {value:.0f} out of 255, it should be below {limit}.",
                "Check for strong light shining straight into the camera."),
     "glare": ("Glare",
-              "A bright reflection covers {value:.1%} of the board (we allow up to {limit:.1%}). "
+              "{how}: a bright reflection covers {value:.1%} of the board (we allow up to {limit:.1%}). "
               "Darts landing in that spot may not be seen.",
               "Find the light hitting the board (disco lights, sunlight through a window) and move, dim or "
               "shade it. If it comes and goes, check again at another time of day."),
@@ -79,6 +79,18 @@ PROBLEMS = {
                    "Have a look at the picture: if the wires and numbers are crisp, nothing needs to be done. "
                    "If not, clean the lens and check the focus."),
 }
+
+
+def glare_size(value):
+    """Words for how big the glare is, so the technician knows how urgent it is. The code stays "glare":
+    we chose words, not a grey zone, because what makes glare unclear is how soft it is, and patch size
+    doesn't measure that (see decisions.md, 2026-12-11). Shares of the oval: under 7 % is a spot about the
+    size of one wedge, over 15 % covers several wedges."""
+    if value < 0.07:
+        return "Small glare spot"
+    if value < 0.15:
+        return "Glare covers a clear part of the board"
+    return "Large glare, much of the board can't be read"
 
 
 def severity(value, limit):
@@ -111,7 +123,7 @@ def explain(code, check):
     """One problem as {code, title, text, action} for people."""
     title, text, action = PROBLEMS[code]
     pct = 100 * check["value"] / check["limit"] if check["limit"] else 0
-    how = severity(check["value"], check["limit"])
+    how = glare_size(check["value"]) if code == "glare" else severity(check["value"], check["limit"])
     return {"code": code, "title": title, "text": text.format(pct=pct, how=how, **check), "action": action}
 
 
