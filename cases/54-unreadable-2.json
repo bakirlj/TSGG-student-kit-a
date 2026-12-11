@@ -1,0 +1,5 @@
+{"name": "54-unreadable-2",
+ "why": "a file that is not a picture (or is damaged) gives an honest answer instead of a crash",
+ "rules": [],
+ "input": {"frame": "frames/not-a-picture.png"},
+ "expect": {"code": "unreadable"}}

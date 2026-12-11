@@ -3,6 +3,10 @@ No decisions here; verdict.py decides what the numbers mean."""
 import cv2
 import numpy as np
 
+# No raw OpenCV warnings (e.g. "[ WARN:0] ... PNG input buffer is incomplete") in the output:
+# a picture we can't read is reported in plain words by read_picture instead.
+cv2.setLogLevel(2)   # 2 = errors only
+
 def make_roi(h, w, policy, scale=1.0):
     """Region of interest: the oval around the scoring area, as fractions of the picture (policy "roi").
     Returns a True/False grid of size h x w: True inside the oval. Shared by every check,
@@ -111,6 +115,25 @@ def check_blocked(gray, policy):
     n, labels, stats, _ = cv2.connectedComponentsWithStats(dark.astype(np.uint8), connectivity=8)
     biggest = int(stats[1:, cv2.CC_STAT_AREA].max()) if n > 1 else 0
     return {"largest_dark_share": round(biggest / int(roi.sum()), 4)}
+
+def read_picture(path):
+    """Read the picture as grayscale. Returns (picture, None), or (None, reason in plain words) if it can't be read.
+    Reads the bytes ourselves and lets OpenCV decode them: cv2.imread can't open paths with letters
+    like ø on Windows, and prints a raw OpenCV warning when the file is missing."""
+    if not isinstance(path, str) or not path.strip():
+        return None, "no picture was given"
+    try:
+        data = np.fromfile(path, dtype=np.uint8)
+    except FileNotFoundError:
+        return None, "the file does not exist"
+    except OSError:   # a folder, no permission, ...
+        return None, "the file could not be opened"
+    if data.size == 0:
+        return None, "the file is empty"
+    img = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    if img is None:
+        return None, "the file is not a picture, or it is damaged"
+    return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), None   # same conversion as before, so the numbers don't change
 
 def to_work_size(gray, policy):
     # All checks measure the same picture size, so thresholds don't depend on camera resolution.

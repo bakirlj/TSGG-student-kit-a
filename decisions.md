@@ -78,6 +78,16 @@ Rule ids used in `cases/*.json`: R1 blur, R2 glare, R3 dark, R4 bright, R5 block
 - **2026-12-04: every answer has the same keys,** also `unreadable` (with empty `also_found`, `checks` and
   `measurements`). A program reading the output, like our `show.py` or the company's own system, can rely
   on one shape without special cases. We found this when `show.py` crashed on the first unreadable answer.
+- **2026-12-11: bad input gets a plain-words reason, never raw error output.** We tried empty, text,
+  cut-off and missing files, a folder, a name with `ø`, and broken requests. Before, a broken request
+  gave a Python traceback, OpenCV printed raw `[ WARN ]` lines, and a good picture named `bilde_ø.png`
+  was "unreadable" (Windows can't open such paths with `cv2.imread`). Now `checks.read_picture` reads
+  the bytes itself and says why it failed ("the file does not exist", "is empty", "is not a picture, or
+  it is damaged"), and a broken request also gets an `unreadable` answer. Reading the request as bytes
+  also accepts PowerShell's BOM. Same answers on all 53 frames. New case `54-unreadable-2` (a text file
+  named `not-a-picture.png`) keeps this guarded in CI; 55/55 cases. We left out a case for the `ø` name:
+  it only matters on Windows and CI runs on Linux. **On purpose, a missing
+  policy key still crashes:** that is our own setup mistake, and `bb conform` must show it, not hide it.
 - **`show.py`** prints answers for people (`python show.py frames/x.png`, or `--full` for the JSON), so
   the same result can be shown once for a program and once for a person.
 - **Still to do:** mark values close to their limit; check the texts with the technician; update
