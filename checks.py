@@ -5,7 +5,11 @@ import numpy as np
 
 # No raw OpenCV warnings (e.g. "[ WARN:0] ... PNG input buffer is incomplete") in the output:
 # a picture we can't read is reported in plain words by read_picture instead.
-cv2.setLogLevel(2)   # 2 = errors only
+# OpenCV 4 has cv2.setLogLevel, OpenCV 5 only cv2.utils.logging.setLogLevel.
+if hasattr(cv2, "setLogLevel"):
+    cv2.setLogLevel(2)                    # 2 = errors only
+elif hasattr(cv2, "utils") and hasattr(cv2.utils, "logging"):
+    cv2.utils.logging.setLogLevel(2)
 
 def make_roi(h, w, policy, scale=1.0):
     """Region of interest: the oval around the scoring area, as fractions of the picture (policy "roi").

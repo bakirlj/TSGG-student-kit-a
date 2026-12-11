@@ -1,2 +1,4 @@
-numpy==1.26.4
+# Exact versions, so everyone runs exactly what CI tests.
+# Needs Python 3.11, 3.12, 3.13 or 3.14 (CI uses 3.12). check.bat installs these on its own.
+numpy==2.3.5
 opencv-python-headless==4.11.0.86

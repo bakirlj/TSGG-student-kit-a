@@ -2,57 +2,64 @@
 rem Drop pictures (or a folder) onto this file to check them.
 rem Double-click it to check every picture in frames\.
 rem The answers open as a web page in your browser (report.html).
-rem First run: if numpy/OpenCV are missing it offers to set them up in .venv\.
+rem It always runs in the project's own .venv with the exact versions from requirements.txt,
+rem so it behaves the same on every PC. The first run sets that up.
 setlocal
 cd /d "%~dp0"
+set "VENV=.venv\Scripts\python.exe"
 
-rem --- 1. Find a working Python 3.9+ (project .venv first, then py launcher, then python) ---
+rem --- 1. Already set up with the current requirements.txt? Then just run. ---
+if not exist "%VENV%" goto :setup
+fc /b requirements.txt .venv\requirements.installed >nul 2>&1
+if errorlevel 1 goto :setup
+goto :run
+
+rem --- 2. Find a supported Python: 3.11 to 3.14 (3.12 first, that is what CI uses) ---
+:setup
 set "PY="
-call :try ".venv\Scripts\python.exe"
-if not defined PY call :try py -3
+for %%v in (3.12 3.13 3.14 3.11) do if not defined PY call :try py -%%v
 if not defined PY call :try python
 if not defined PY goto :nopython
 
-rem --- 2. Make sure numpy and OpenCV are there ---
-%PY% -c "import cv2, numpy" >nul 2>&1
-if not errorlevel 1 goto :run
-
-echo numpy and OpenCV are not installed for this Python.
-choice /c YN /m "Set them up now in a local .venv folder (about 100 MB, one time only)"
+if exist ".venv" echo The setup in .venv is missing or out of date, so it will be made again.
+echo This installs numpy and OpenCV (exact versions from requirements.txt, about 100 MB)
+echo into a .venv folder inside this project. Nothing else on your computer changes.
+choice /c YN /m "Set it up now"
 if errorlevel 2 exit /b 1
-if not exist ".venv\Scripts\python.exe" %PY% -m venv .venv
-if not exist ".venv\Scripts\python.exe" goto :setupfailed
-set PY=".venv\Scripts\python.exe"
-%PY% -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.txt
-if errorlevel 1 (
-    echo The exact versions are not available for this Python, trying the newest ones...
-    %PY% -m pip install --disable-pip-version-check --only-binary=:all: numpy opencv-python-headless
-)
-%PY% -c "import cv2, numpy" >nul 2>&1
-if errorlevel 1 goto :setupfailed
-echo Setup done.
 
-rem --- 3. Check the pictures ---
+rem --- 3. Make .venv and install the exact versions ---
+if exist ".venv" rmdir /s /q .venv
+%PY% -m venv .venv
+if not exist "%VENV%" goto :setupfailed
+"%VENV%" -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.txt
+if errorlevel 1 goto :setupfailed
+copy /y requirements.txt .venv\requirements.installed >nul
+echo Setup done.
+echo.
+
+rem --- 4. Check the pictures ---
 :run
-%PY% report.py %*
+"%VENV%" report.py %*
 if errorlevel 1 pause
 exit /b
 
 :try
-%* -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" >nul 2>&1
+%* -c "import sys; sys.exit(0 if (3, 11) <= sys.version_info[:2] <= (3, 14) else 1)" >nul 2>&1
 if not errorlevel 1 set PY=%*
 exit /b
 
 :nopython
-echo Python 3.9 or newer was not found on this computer.
-echo Install it from https://www.python.org/downloads/
+echo This needs Python 3.11, 3.12, 3.13 or 3.14, and none of them was found.
+echo To see which Pythons you have, type in a terminal:  py --list
+echo Install Python 3.12 from https://www.python.org/downloads/
 echo   and tick "Add python.exe to PATH" in the installer,
-echo or type this in a terminal:  winget install Python.Python.3.12
-echo Then drop the pictures on this file again.
+echo or type in a terminal:  winget install Python.Python.3.12
+echo Then run this file again.
 pause
 exit /b 1
 
 :setupfailed
-echo Setup failed. See "How to run" in readme.md, or ask for help.
+echo Setup failed. Check your internet connection and run this file again.
+echo If it keeps failing, delete the .venv folder and try once more.
 pause
 exit /b 1
