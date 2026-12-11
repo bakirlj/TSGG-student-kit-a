@@ -12,13 +12,20 @@ RULES = [
     ("dark",         "exposure", "mean_brightness",    "dark_max_mean",          "<"),
     ("bright",       "exposure", "mean_brightness",    "bright_min_mean",        ">"),
     ("glare",        "glare",    "largest_blob_share", "glare_min_blob_share",   ">"),
-    ("blocked_view", "blocked",  "largest_dark_share", "blocked_min_dark_share", ">"),
-    # Before blurry: if the picture is too grainy or too dim, the sharpness number can't be trusted
-    # (noise looks like sharp detail), so we say that instead of a possibly wrong "OK" or "blurry".
+    # Can't judge: before blocked view and blurry, because a grainy or dim picture can't be trusted
+    # for either. In a dim bar the board's own black segments fall under blocked_black_level and look
+    # like a blocked area, and grain looks like sharp detail. So we say "can't judge" instead of a
+    # possibly wrong answer.
     ("noisy",        "blur",     "noise",              "blur_max_noise",         ">"),
     ("low_contrast", "blur",     "contrast",           "blur_min_contrast",      "<"),
+    ("blocked_view", "blocked",  "largest_dark_share", "blocked_min_dark_share", ">"),
     ("blurry",       "blur",     "sharpness",          "blur_min_sharpness",     "<"),
 ]
+
+# Answers that make the later checks meaningless, so those are not reported as extra problems:
+# an almost black or white picture has no edges / is one big patch, and a grainy or dim picture
+# can't be judged for blocked view or blur.
+NOTHING_ELSE_COUNTS = ("dark", "bright", "noisy", "low_contrast")
 
 # Grey zone per check, as a share of its limit (policy key). 0.10 with limit 200 = 180 to 220.
 # Only blur has one now: for the other checks the data showed no real grey zone (see DECISIONS).
@@ -126,9 +133,7 @@ def build_answer(measurements, policy):
         code = "borderline"
     else:
         code = None
-    # A dark or white picture makes the other checks meaningless (no edges, one big patch),
-    # so their results are not reported as extra problems.
-    also_found = [] if code in ("dark", "bright") else [f for f in faults if f != code]
+    also_found = [] if code in NOTHING_ELSE_COUNTS else [f for f in faults if f != code]
 
     if code is None:
         problems = []
@@ -139,7 +144,7 @@ def build_answer(measurements, policy):
         problems = [explain("borderline" if c == "borderline" else c,
                             checks["blurry"] if c == "borderline" else checks[c]) for c in listed]
         # A close call next to a sure fault is still worth mentioning.
-        if code not in ("borderline", "dark", "bright") and "blurry" in close:
+        if code != "borderline" and code not in NOTHING_ELSE_COUNTS and "blurry" in close:
             problems.append(explain("borderline", checks["blurry"]))
             listed.append("borderline")
         short = summary(listed)
@@ -157,10 +162,10 @@ def build_answer(measurements, policy):
                      "measurements": measurements}}  # every number each check measured, under its own name
 
 
-def unreadable_answer(frame):
-    """Answer when the picture can't be read (missing, damaged or not an image).
+def unreadable_answer(frame, reason="missing, damaged or not an image"):
+    """Answer when the picture can't be read; reason says why in plain words (see checks.read_picture).
     Same keys as build_answer, so every reader can rely on one shape; there is nothing to measure."""
-    text = f"The picture {frame} could not be read (missing, damaged or not an image)."
+    text = f"The picture {frame} could not be read: {reason}." if frame else f"No picture could be checked: {reason}."
     action = "Check that the camera is sending pictures, then try again."
     return {"code": "unreadable",
             "args": {"summary": "The picture could not be read.",
