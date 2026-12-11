@@ -197,7 +197,8 @@ def main():
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(page)
     print(f"\nReport saved to {OUT}")
-    webbrowser.open("file:///" + OUT.replace("\\", "/"))
+    if not os.environ.get("NO_BROWSER"):
+        webbrowser.open("file:///" + OUT.replace("\\", "/"))
 
 
 if __name__ == "__main__":
