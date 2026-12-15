@@ -7,7 +7,7 @@ It finds:
 
 - **Blurry**: the board is out of focus
 - **Glare**: a bright reflection covers part of the board
-- **Blocked view**: something is in front of the camera
+- **Blocked view**: part of the board is hidden
 - **Too dark / too bright**: wrong exposure
 - **Noisy / low contrast**: the picture can't be judged reliably
 
@@ -142,6 +142,8 @@ only if all cases still pass. `check.bat` then sets up the new versions on every
 | `check.bat` | Windows one-click start: finds Python, sets up `.venv`, runs `report.py` |
 | `cases/` | Test cases: picture plus expected answer |
 | `frames/` | Example pictures |
+| `rules.md` | Every rule in plain words, with its limit, example pictures with their numbers, and what to do |
+| `decisions.md` | The choices we made and why, what we rejected, and the compromises we accept |
 
 ---
 

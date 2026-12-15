@@ -37,8 +37,8 @@ PHRASES = {
     "bright": "the picture is almost white",
     "glare": "there is a bright reflection on the board",
     "blocked_view": "part of the board is hidden",
-    "noisy": "the picture is too grainy to judge sharpness",
-    "low_contrast": "the picture is too dim to judge sharpness",
+    "noisy": "the picture is too grainy to judge",
+    "low_contrast": "the picture is too dim to judge",
     "blurry": "the picture is blurry",
     "borderline": "the sharpness is too close to the limit to be sure",
 }
@@ -62,12 +62,14 @@ PROBLEMS = {
                      "(we allow up to {limit:.1%}). The camera has probably been knocked or has moved.",
                      "Check the camera mount and realign the camera so the whole board is visible."),
     "noisy": ("Can't judge: grainy",
-              "The picture is so grainy that we can't tell whether it is sharp: grain looks like sharp detail "
-              "to the checker (noise {value:.1f}, we allow up to {limit}). Please have a look at the picture yourself.",
+              "The picture is so grainy that we can't judge it: grain looks like sharp detail to the checker, "
+              "and dark grain like a blocked area (noise {value:.1f}, we allow up to {limit}). "
+              "Please have a look at the picture yourself.",
               "Improve the lighting around the board: in a dim room the camera picture becomes grainy."),
     "low_contrast": ("Can't judge: too dim",
-                     "The picture is so dim and flat that we can't judge its sharpness "
-                     "(contrast {value:.0f}, it should be at least {limit}). Please have a look at the picture yourself.",
+                     "The picture is so dim and flat that we can't judge it: dark parts of the board look like "
+                     "a blocked area, and its sharpness can't be trusted (contrast {value:.0f}, it should be at "
+                     "least {limit}). Please have a look at the picture yourself.",
                      "Improve the lighting around the board, then check the picture again."),
     "blurry": ("Blurry",
                "The board looks {how}. Its sharpness score is {value:.0f}, while a sharp picture scores at "
@@ -166,8 +168,6 @@ def build_answer(measurements, policy):
                      "message": message,    # the summary plus every explanation, as one text
                      "action": " ".join(p["action"] for p in problems) or None,
                      "problems": problems,  # one entry per problem: code, title, text, action
-                     "action": " ".join(p["action"] for p in problems) or None,
-                     "problems": problems,
                      "also_found": also_found,
                      "close_calls": close,
                      "checks": checks,
